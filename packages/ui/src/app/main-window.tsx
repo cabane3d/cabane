@@ -1,6 +1,7 @@
 import {
   addWall,
   CommandError,
+  deleteWall,
   type LevelId,
   observeProject,
   type Point,
@@ -8,6 +9,7 @@ import {
   redo,
   undo,
   type WallId,
+  wallsOf,
 } from '@cabane3d/core';
 import { type PlanScene, type PlanView, zoomPercent } from '@cabane3d/renderer';
 import { BrickWall, MousePointer2, Redo2, Undo2 } from 'lucide-react';
@@ -18,6 +20,7 @@ import { ToolButton, Toolbar } from '../components/toolbar';
 import { createToolState, TOOL_SHORTCUTS, type ToolId } from '../tool-state';
 import { keyPressOf } from './key-press';
 import { PlanViewSection } from './plan-view';
+import { PropertiesPanel } from './properties-panel';
 import { StatusBar, showCursor } from './status-bar';
 
 export interface MainWindowProps {
@@ -148,6 +151,26 @@ function useUndoShortcuts(project: Project): void {
   }, [project]);
 }
 
+/**
+ * The Delete key deletes the selected wall, except while the focus is in a text field, where it
+ * edits the text. With no wall selected, it does nothing.
+ */
+function useDeleteShortcut(onDelete: (() => void) | null): void {
+  useEffect(() => {
+    if (onDelete === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing || event.defaultPrevented) return;
+      const press = keyPressOf(event);
+      if (press.key !== 'Delete' || press.inTextField) return;
+      if (press.ctrl || press.alt || press.meta || press.shift) return;
+      event.preventDefault();
+      onDelete();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onDelete]);
+}
+
 /** The application window once a project is open (docs/design/main-window.md). */
 export function MainWindow({ project }: MainWindowProps) {
   const revision = useProjectRevision(project);
@@ -157,28 +180,59 @@ export function MainWindow({ project }: MainWindowProps) {
   const [tools] = useState(createToolState);
   // Mirror of `tools.activeTool`, so that React renders again when it changes.
   const [activeTool, setActiveTool] = useState<ToolId>(tools.activeTool);
+  // The selected wall is window state too: it is not saved and cannot be undone (ADR-0004).
+  const [selectedWallId, setSelectedWallId] = useState<WallId | null>(null);
+  /** Shows the active tool; choosing the Wall tool clears the selection. */
+  const showActiveTool = useCallback(() => {
+    setActiveTool(tools.activeTool);
+    if (tools.activeTool === 'wall') setSelectedWallId(null);
+  }, [tools]);
   const chooseTool = useCallback(
     (tool: ToolId) => {
       tools.choose(tool);
-      setActiveTool(tools.activeTool);
+      showActiveTool();
     },
-    [tools],
+    [tools, showActiveTool],
   );
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!tools.handleKey(keyPressOf(event))) return;
       event.preventDefault();
-      setActiveTool(tools.activeTool);
+      showActiveTool();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tools]);
+  }, [tools, showActiveTool]);
 
   // The selected level is ephemeral UI state: it is not stored in the project (ADR-0004).
   const { levels } = project;
   const [selectedId, setSelectedId] = useState<LevelId | undefined>(levels[0]?.id);
   const level = levels.find((candidate) => candidate.id === selectedId) ?? levels[0];
   if (!level) throw new Error('A project always has at least one level');
+
+  // Only a wall of the shown level is selected. Read at every render: the accessors are live.
+  const selectedWall =
+    selectedWallId === null ? undefined : wallsOf(level).find((wall) => wall.id === selectedWallId);
+  // The selected wall is gone (deleted, or its creation undone): the selection is cleared, so a
+  // redo that brings it back does not select it again.
+  const selectedWallGone = selectedWallId !== null && selectedWall === undefined;
+  useEffect(() => {
+    if (selectedWallGone) setSelectedWallId(null);
+  }, [selectedWallGone]);
+
+  const deleteSelectedWall = useMemo(() => {
+    if (selectedWallId === null) return null;
+    return () => {
+      setSelectedWallId(null);
+      try {
+        deleteWall(project, selectedWallId);
+      } catch (error) {
+        // Already gone: nothing to delete.
+        if (!(error instanceof CommandError)) throw error;
+      }
+    };
+  }, [project, selectedWallId]);
+  useDeleteShortcut(deleteSelectedWall);
 
   // Read again after every change of the project (`revision`): the accessors are live.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `revision` stands for the project document.
@@ -216,16 +270,21 @@ export function MainWindow({ project }: MainWindowProps) {
   return (
     <main aria-label="Main window" className="flex h-screen flex-col bg-background text-foreground">
       <TopBar project={project} />
-      <PlanViewSection
-        onCursorMove={onCursorMove}
-        onViewChange={onViewChange}
-        scene={scene}
-        wallTool={activeTool === 'wall'}
-        onDrawWall={onDrawWall}
-      >
-        <MainToolBar activeTool={activeTool} onChoose={chooseTool} />
-        <LevelTabs project={project} selectedId={level.id} onSelect={setSelectedId} />
-      </PlanViewSection>
+      <div className="flex min-h-0 flex-1">
+        <PlanViewSection
+          onCursorMove={onCursorMove}
+          onViewChange={onViewChange}
+          scene={scene}
+          wallTool={activeTool === 'wall'}
+          onDrawWall={onDrawWall}
+          selectedWallId={selectedWall ? selectedWall.id : null}
+          onSelectWall={setSelectedWallId}
+        >
+          <MainToolBar activeTool={activeTool} onChoose={chooseTool} />
+          <LevelTabs project={project} selectedId={level.id} onSelect={setSelectedId} />
+        </PlanViewSection>
+        <PropertiesPanel wall={selectedWall} onDeleteWall={() => deleteSelectedWall?.()} />
+      </div>
       <StatusBar zoom={zoom} cursorRef={cursorRef} />
     </main>
   );

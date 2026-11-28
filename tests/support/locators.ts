@@ -64,3 +64,13 @@ export function redoButton(page: Page) {
 export function planElements(page: Page) {
   return planView(page).getByRole('list', { name: 'Plan elements', exact: true });
 }
+
+/** The Properties panel, on the right of the Main window (docs/api/walls.md). */
+export function propertiesPanel(page: Page) {
+  return page.getByRole('complementary', { name: 'Properties', exact: true });
+}
+
+/** The Delete wall button of the Properties panel: an icon button, shown while a wall is selected. */
+export function deleteWallButton(page: Page) {
+  return propertiesPanel(page).getByRole('button', { name: 'Delete wall', exact: true });
+}

@@ -99,7 +99,7 @@ describe('showPlanElements, joints', () => {
     const walls = wallsOf(level(project));
     const list = document.createElement('ul');
 
-    showPlanElements(list, walls, jointsOf(walls), [], null);
+    showPlanElements(list, walls, jointsOf(walls), [], null, null);
 
     const items = [...list.querySelectorAll<HTMLElement>('li')].map((item) => item.dataset.element);
     expect(items).toEqual(['wall', 'wall', 'joint']);
@@ -154,6 +154,8 @@ const TOKENS: PlanTokens = {
   wall: 'wall',
   guide: 'guide',
   selection: 'selection',
+  handleFill: 'handle fill',
+  handleStroke: 'handle stroke',
   strokeFine: 1,
   strokeMedium: 2,
   handleSize: 8,
@@ -175,6 +177,7 @@ describe('drawPlan, joints', () => {
       anchors: [],
       snapped: null,
       drawing: null,
+      selected: null,
     });
 
     expect(fills).toEqual([

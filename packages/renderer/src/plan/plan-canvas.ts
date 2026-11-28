@@ -1,5 +1,6 @@
 import { type Level, type Mm, type Point, type WallId, wallsOf } from '@cabane3d/core';
 import { anchorsOf, findSnapPoint, type Joint, jointsOf } from '@cabane3d/geometry';
+import { wallAt } from './hit-test';
 import { drawPlan } from './plan-drawing';
 import { markSnappedAnchor, showPlanElements } from './plan-elements';
 import { loadPlanFonts, type PlanTokens, readPlanTokens, watchPlanTokens } from './tokens';
@@ -27,9 +28,11 @@ import {
  * The Plan view on screen (ADR-0005): an imperative Canvas 2D view, outside React. It owns the
  * view transform and the navigation gestures (wheel zoom toward the cursor, pan with the middle
  * button or Space + left button, whatever the active tool), and the pointer gestures of the Wall
- * tool. The view is not part of the project: nothing here writes to the document (ADR-0004). A
- * wall is drawn by asking the interface to create it ({@link PlanCanvasEvents.onDrawWall}), which
- * does so through a core command.
+ * tool and of the Select tool. The view is not part of the project: nothing here writes to the
+ * document (ADR-0004). A wall is drawn by asking the interface to create it
+ * ({@link PlanCanvasEvents.onDrawWall}), which does so through a core command. The selection is
+ * the interface's too: a click with the Select tool only reports the wall under it
+ * ({@link PlanCanvasEvents.onSelectWall}), and the plan shows what it is told is selected.
  */
 
 export interface PlanCanvasEvents {
@@ -42,6 +45,11 @@ export interface PlanCanvasEvents {
    * created in the project, or `null` when it was refused: the chain then stays where it was.
    */
   readonly onDrawWall?: (wall: { readonly start: Point; readonly end: Point }) => WallId | null;
+  /**
+   * The user clicked the plan with the Select tool: the id of the wall under the click, or `null`
+   * when the click fell on an empty part of the plan.
+   */
+  readonly onSelectWall?: (wallId: WallId | null) => void;
 }
 
 /** What the plan shows of the project. */
@@ -60,6 +68,11 @@ export interface PlanCanvas {
    * the walls already created stay.
    */
   setWallTool(active: boolean): void;
+  /**
+   * The selected wall, or `null`: it is drawn in the selection color with a handle at each end.
+   * An id the shown level does not contain shows nothing selected.
+   */
+  setSelectedWall(wallId: WallId | null): void;
   /** Removes every listener and observer. The elements stay in the page. */
   dispose(): void;
 }
@@ -130,6 +143,7 @@ export function mountPlanCanvas(
   let anchors: readonly Point[] = [];
   let joints: readonly Joint[] = [];
   let wallTool = false;
+  let selected: WallId | null = null;
   let chain: WallChain | null = null;
   // The last cursor position over the plan, in screen pixels: the wall being drawn follows it.
   let cursor: ScreenPoint | null = null;
@@ -181,6 +195,7 @@ export function mountPlanCanvas(
         chain && end && scene
           ? { start: chain.current, end, thickness: scene.wallThickness }
           : null,
+      selected,
     });
   };
 
@@ -226,6 +241,7 @@ export function mountPlanCanvas(
         joints,
         wallTool ? anchors : [],
         snappedAnchor(),
+        selected,
       );
     }
     publishDrawing();
@@ -282,6 +298,12 @@ export function mountPlanCanvas(
       event.preventDefault();
       updateCursor(localPoint(event));
       placePoint();
+      return;
+    }
+    if (left && !spaceHeld) {
+      // The Select tool: the wall under the click, or none.
+      const point = screenToPlan(view, localPoint(event));
+      events.onSelectWall?.(scene ? wallAt(wallsOf(scene.level), point) : null);
       return;
     }
     if (!middle && !(left && spaceHeld)) return;
@@ -419,6 +441,11 @@ export function mountPlanCanvas(
       wallTool = active;
       chain = null;
       if (!pan && !spaceHeld) canvas.style.cursor = restCursor();
+      publishElements();
+    },
+    setSelectedWall(wallId) {
+      if (wallId === selected) return;
+      selected = wallId;
       publishElements();
     },
     dispose() {

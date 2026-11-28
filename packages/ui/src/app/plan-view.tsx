@@ -21,6 +21,10 @@ export interface PlanViewSectionProps {
    * `null` when the command refused it.
    */
   readonly onDrawWall: (wall: { readonly start: Point; readonly end: Point }) => WallId | null;
+  /** The selected wall, or `null`. */
+  readonly selectedWallId: WallId | null;
+  /** The user clicked the plan with the Select tool: the wall under the click, or `null`. */
+  readonly onSelectWall: (wallId: WallId | null) => void;
   /** What floats over the plan: the Tool bar, the Level tabs. */
   readonly children?: ReactNode;
 }
@@ -37,6 +41,8 @@ export function PlanViewSection({
   scene,
   wallTool,
   onDrawWall,
+  selectedWallId,
+  onSelectWall,
   children,
 }: PlanViewSectionProps) {
   const regionRef = useRef<HTMLElement>(null);
@@ -44,10 +50,10 @@ export function PlanViewSection({
   const elementsRef = useRef<HTMLUListElement>(null);
   const planRef = useRef<PlanCanvas | null>(null);
   // The latest values, read when the renderer is mounted and by its events.
-  const latest = useRef({ scene, wallTool, onDrawWall });
+  const latest = useRef({ scene, wallTool, onDrawWall, selectedWallId, onSelectWall });
   // Declared first, so it runs before the other effects of the same render.
   useLayoutEffect(() => {
-    latest.current = { scene, wallTool, onDrawWall };
+    latest.current = { scene, wallTool, onDrawWall, selectedWallId, onSelectWall };
   });
 
   // A layout effect, so the view is measured and published before the first paint.
@@ -62,11 +68,13 @@ export function PlanViewSection({
         onCursorMove,
         onViewChange,
         onDrawWall: (wall) => latest.current.onDrawWall(wall),
+        onSelectWall: (wallId) => latest.current.onSelectWall(wallId),
       },
       elementsRef.current,
     );
     plan.showScene(latest.current.scene);
     plan.setWallTool(latest.current.wallTool);
+    plan.setSelectedWall(latest.current.selectedWallId);
     planRef.current = plan;
     return () => {
       planRef.current = null;
@@ -82,11 +90,15 @@ export function PlanViewSection({
     planRef.current?.setWallTool(wallTool);
   }, [wallTool]);
 
+  useLayoutEffect(() => {
+    planRef.current?.setSelectedWall(selectedWallId);
+  }, [selectedWallId]);
+
   return (
     <section
       ref={regionRef}
       aria-label="Plan view"
-      className="relative min-h-0 flex-1 overflow-hidden bg-plan-paper"
+      className="relative min-w-0 flex-1 overflow-hidden bg-plan-paper"
     >
       <canvas ref={canvasRef} className="absolute inset-0 block size-full" />
       {/* Filled by the renderer: React never renders its items. */}

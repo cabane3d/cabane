@@ -10,6 +10,7 @@ import {
   mm,
   type Point,
   type Wall,
+  type WallId,
   wallCorners,
 } from '@cabane3d/core';
 import type { Joint } from '@cabane3d/geometry';
@@ -31,6 +32,8 @@ export interface PlanPicture {
     readonly end: Point;
     readonly thickness: Mm;
   } | null;
+  /** The selected wall, drawn in the selection color with a handle at each end; or `null`. */
+  readonly selected: WallId | null;
 }
 
 /**
@@ -42,6 +45,7 @@ function drawFootprint(
   view: PlanView,
   tokens: PlanTokens,
   corners: readonly Point[],
+  color: string = tokens.wall,
 ): void {
   context.beginPath();
   for (const corner of corners) {
@@ -49,11 +53,32 @@ function drawFootprint(
     context.lineTo(screen.x, screen.y);
   }
   context.closePath();
-  context.fillStyle = tokens.wall;
+  context.fillStyle = color;
   context.fill();
   context.lineWidth = tokens.strokeMedium;
   context.lineJoin = 'miter';
-  context.strokeStyle = tokens.wall;
+  context.strokeStyle = color;
+  context.stroke();
+}
+
+/**
+ * A selection handle: a square of `--plan-handle-size`, so it never reads as an anchor (round).
+ * The selection also shows by this shape, not by its color alone.
+ */
+function drawHandle(
+  context: CanvasRenderingContext2D,
+  view: PlanView,
+  tokens: PlanTokens,
+  point: Point,
+): void {
+  const screen = planToScreen(view, point);
+  const size = tokens.handleSize;
+  context.beginPath();
+  context.rect(screen.x - size / 2, screen.y - size / 2, size, size);
+  context.fillStyle = tokens.handleFill;
+  context.fill();
+  context.lineWidth = tokens.strokeFine;
+  context.strokeStyle = tokens.handleStroke;
   context.stroke();
 }
 
@@ -182,8 +207,13 @@ export function drawPlan(
 ): void {
   // The paper is the region's background.
   context.clearRect(0, 0, view.width, view.height);
-  for (const wall of picture.walls) drawFootprint(context, view, tokens, wall.corners);
+  const selected = picture.walls.find((wall) => wall.id === picture.selected) ?? null;
+  for (const wall of picture.walls) {
+    if (wall !== selected) drawFootprint(context, view, tokens, wall.corners);
+  }
   for (const joint of picture.joints) drawFootprint(context, view, tokens, joint.points);
+  // On top of the other walls and of the joints, filled with the selection color.
+  if (selected) drawFootprint(context, view, tokens, selected.corners, tokens.selection);
   const { drawing } = picture;
   if (
     drawing &&
@@ -200,4 +230,8 @@ export function drawPlan(
   }
   for (const anchor of picture.anchors) drawAnchor(context, view, tokens, anchor);
   if (picture.snapped) drawSnapCross(context, view, tokens, picture.snapped);
+  if (selected) {
+    drawHandle(context, view, tokens, selected.start);
+    drawHandle(context, view, tokens, selected.end);
+  }
 }
