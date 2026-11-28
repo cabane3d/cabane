@@ -83,7 +83,12 @@ describe('deleteWall', () => {
     expectPoint(restored.end, before.end);
     expectLength(restored.thickness, before.thickness);
     expectLength(restored.height, before.height);
-    expect(project.canUndo).toBe(false);
+    expect(project.canUndo).toBe(true);
+
+    // The next undo reverts the step before the deletion: the creation of the wall.
+    undo(project);
+
+    expect(levelZero(project).elements).toHaveLength(0);
   });
 
   it('@WALL-112 refuses to delete a wall the project does not have, and leaves nothing to undo', () => {
