@@ -3,7 +3,7 @@
  * canvas shows, for screen readers and tests. The renderer writes its items straight to the DOM,
  * like the view attributes: whether an anchor is snapped changes at every pointer move.
  */
-import { lengthsEqual, type Point, type Wall } from '@cabane3d/core';
+import { lengthsEqual, type Point, type Wall, type WallId } from '@cabane3d/core';
 import type { Joint } from '@cabane3d/geometry';
 
 /** A length as shown in the description: whole millimeters, the display unit. */
@@ -16,7 +16,7 @@ function describePoint(point: Point): string {
   return `(${shown(point.x)}, ${shown(point.y)})`;
 }
 
-function wallItem(wall: Wall): HTMLLIElement {
+function wallItem(wall: Wall, selected: boolean): HTMLLIElement {
   const item = document.createElement('li');
   Object.assign(item.dataset, {
     element: 'wall',
@@ -27,9 +27,17 @@ function wallItem(wall: Wall): HTMLLIElement {
     endY: String(wall.end.y),
     thickness: String(wall.thickness),
     height: String(wall.height),
-    selected: 'false',
+    selected: String(selected),
   });
   item.textContent = `Wall from ${describePoint(wall.start)} to ${describePoint(wall.end)}`;
+  return item;
+}
+
+/** A selection handle, on one end of the selected wall. */
+function handleItem(point: Point): HTMLLIElement {
+  const item = document.createElement('li');
+  Object.assign(item.dataset, { element: 'handle', x: String(point.x), y: String(point.y) });
+  item.textContent = `Handle at ${describePoint(point)}`;
   return item;
 }
 
@@ -64,7 +72,7 @@ function jointItem(joint: Joint): HTMLLIElement {
 
 /**
  * Writes the items of the list: the walls, in creation order, then the joints, in the order of
- * `jointsOf`, then the anchors.
+ * `jointsOf`, then the anchors, then the handles of the selected wall (its start, then its end).
  */
 export function showPlanElements(
   list: HTMLElement,
@@ -72,11 +80,14 @@ export function showPlanElements(
   joints: readonly Joint[],
   anchors: readonly Point[],
   snapped: Point | null,
+  selected: WallId | null,
 ): void {
+  const selectedWall = walls.find((wall) => wall.id === selected);
   list.replaceChildren(
-    ...walls.map(wallItem),
+    ...walls.map((wall) => wallItem(wall, wall === selectedWall)),
     ...joints.map(jointItem),
     ...anchors.map(anchorItem),
+    ...(selectedWall ? [handleItem(selectedWall.start), handleItem(selectedWall.end)] : []),
   );
   markSnappedAnchor(list, anchors, snapped);
 }

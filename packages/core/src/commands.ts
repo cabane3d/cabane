@@ -79,6 +79,27 @@ export function addWall(
 }
 
 /**
+ * Deletes the wall `wallId` from its level, in one undo step. Undoing it brings back the wall with
+ * the same id, start, end, thickness and height. No other wall changes.
+ */
+export function deleteWall(project: Project, wallId: WallId): void {
+  const document = projectDocument(project);
+  for (const level of document.levelMaps.toArray()) {
+    const elements = elementMaps(level);
+    const index = elements
+      .toArray()
+      .findIndex((element) => element.get('kind') === 'wall' && element.get('id') === wallId);
+    if (index >= 0) {
+      document.doc.transact(() => {
+        elements.delete(index, 1);
+      }, COMMAND_ORIGIN);
+      return;
+    }
+  }
+  throw new CommandError('unknown-wall', `The project has no wall ${wallId}`);
+}
+
+/**
  * Changes the defaults of the walls added afterwards, in one undo step. Existing walls keep their
  * own thickness and height.
  */

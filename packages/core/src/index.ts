@@ -1,5 +1,13 @@
 export type { CommandErrorCode } from './commands';
-export { addWall, CommandError, deleteLevel, redo, setWallDefaults, undo } from './commands';
+export {
+  addWall,
+  CommandError,
+  deleteLevel,
+  deleteWall,
+  redo,
+  setWallDefaults,
+  undo,
+} from './commands';
 export type { LengthParseError, LengthParseResult, LengthUnit } from './length-input';
 export { formatLength, parseLength } from './length-input';
 export type { Element, Level, LevelId, Project, WallDefaults } from './project';

@@ -10,6 +10,9 @@ export interface PlanTokens {
   readonly wall: string;
   readonly guide: string;
   readonly selection: string;
+  /** Fill and stroke of the square handles at the ends of the selected wall. */
+  readonly handleFill: string;
+  readonly handleStroke: string;
   readonly strokeFine: number;
   readonly strokeMedium: number;
   readonly handleSize: number;
@@ -33,6 +36,8 @@ export function readPlanTokens(root: Element = document.documentElement): PlanTo
     wall: text('plan-wall'),
     guide: text('plan-guide'),
     selection: text('plan-selection'),
+    handleFill: text('plan-handle-fill'),
+    handleStroke: text('plan-handle-stroke'),
     strokeFine: size('plan-stroke-fine'),
     strokeMedium: size('plan-stroke-medium'),
     handleSize: size('plan-handle-size'),
