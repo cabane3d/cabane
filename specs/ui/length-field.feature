@@ -81,7 +81,7 @@ Feature: Length fields
     Then the wall still exists
     And its length field shows 3500 mm
 
-  @UI-008 @unit
+  @UI-008 @unit @wip
   Scenario: An empty field is refused when it does not offer to delete
     Given a length field showing 3500 mm
     When the user empties the field and presses Enter

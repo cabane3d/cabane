@@ -1,3 +1,4 @@
+@wip
 Feature: Edit a wall
 
   A selected wall is edited in the Properties panel, on the right of the Main

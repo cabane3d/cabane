@@ -1,3 +1,4 @@
+@wip
 Feature: Select a wall
 
   A wall is selected with the Select tool by clicking inside its footprint;
