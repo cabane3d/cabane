@@ -1,8 +1,8 @@
 # Walls API (test contract)
 
-Contract for `specs/walls/draw-wall.feature` and `specs/walls/edit-wall.feature`. Test-writer, coder and reviewer follow it exactly: the names, types and results below are the only ones the tests may use. Anything not listed here is internal and must not be used by tests. A change to this contract is the maintainer's decision.
+Contract for `specs/walls/draw-wall.feature`, `specs/walls/select-wall.feature` and `specs/walls/edit-wall.feature`. Test-writer, coder and reviewer follow it exactly: the names, types and results below are the only ones the tests may use. Anything not listed here is internal and must not be used by tests. A change to this contract is the maintainer's decision.
 
-The two features share one contract. Each section says which feature needs it, so draw-wall can be built and merged before edit-wall: the sections marked *edit-wall* are not needed by draw-wall.
+The three features share one contract. Each section says which feature needs it, so they can be built and merged in this order: draw-wall, select-wall, edit-wall. A section marked *select-wall* is not needed by draw-wall; a section marked *edit-wall* is needed by neither.
 
 All lengths are `Mm` (ADR-0017). Tests compare them with `lengthsEqual`, never `===`. `Point` is defined in `docs/api/plan-view.md`.
 
@@ -99,14 +99,17 @@ type CommandErrorCode =
 | the wall covers the corners C1 C2 C3 C4 | `wall.corners`, each equal to the given corner with `lengthsEqual` |
 | there is nothing to undo / to redo | `project.canUndo === false` / `project.canRedo === false` |
 
-### Changing and deleting a wall (edit-wall)
+### Deleting a wall (select-wall) and changing a wall (edit-wall)
 
 ```ts
+/** select-wall. */
+function deleteWall(project: Project, wallId: WallId): void;
+
+/** edit-wall: the three setters. */
 function setWallThickness(project: Project, wallId: WallId, thickness: Mm): void;
 function setWallHeight(project: Project, wallId: WallId, height: Mm): void;
 /** Moves `end` along the direction `start → end`; `start` and the direction do not change. */
 function setWallLength(project: Project, wallId: WallId, length: Mm): void;
-function deleteWall(project: Project, wallId: WallId): void;
 ```
 
 - Each refuses with `unknown-wall` first, then (for the setters) with `non-positive-thickness`, `non-positive-height` or `non-positive-length` when the value is `<= 0`.
@@ -118,7 +121,7 @@ function deleteWall(project: Project, wallId: WallId): void;
 |---|---|
 | the thickness / height / length of the wall is set to X | `setWallThickness` / `setWallHeight` / `setWallLength` |
 | the default wall thickness of the project is set to X | `setWallDefaults(project, { thickness: X })` |
-| the wall is deleted | `deleteWall(project, wallId)` |
+| the wall is deleted (select-wall) | `deleteWall(project, wallId)` |
 | the change is refused because the thickness / height / length must be positive | throws `CommandError` with `code` `'non-positive-thickness'` / `'non-positive-height'` / `'non-positive-length'` |
 | the change / the deletion is refused because the wall does not exist | throws `CommandError` with `code === 'unknown-wall'` |
 | the direction of the wall is still 45 degrees | `lengthsEqual(end.x - start.x, end.y - start.y)` with both positive |
@@ -279,29 +282,30 @@ Chain behaviours not covered by a scenario (maintainer's decisions on the review
 
 The Undo and Redo buttons are `IconButton`s named `Undo` and `Redo`, with the shortcut in their tooltip (`Ctrl+Z`, `Ctrl+Shift+Z`); `Ctrl+Z` and `Ctrl+Shift+Z` do nothing while the focus is in a text field.
 
-### Selection and Properties panel (edit-wall)
+### Selection and Properties panel (select-wall, edit-wall)
 
-The Properties panel is a `complementary` named `Properties`, on the right of the Main window.
+The Properties panel is a `complementary` named `Properties`, on the right of the Main window. The wording rows say which feature needs them: *S* is select-wall, *E* is edit-wall.
 
-| Spec wording | Observed in the page |
-|---|---|
-| the Properties panel is displayed | `getByRole('complementary', { name: 'Properties' })` is visible |
-| it / the Properties panel shows "Nothing selected" | it has the text `Nothing selected` |
-| the Properties panel shows "Wall" with a Length of L, a Thickness of T and a Height of H | a `heading` named `Wall`, and the `textbox` named `Length`, `Thickness`, `Height` with the values `L`, `T`, `H` (numbers in the display unit, millimeters: `3500`, `200`, `2500`) |
-| the user clicks the plan inside the wall | click on the center of its footprint: the middle of the axis moved by half the thickness to the right of the direction |
-| the user clicks the plan inside the first / second wall | the same, for that wall |
-| the user clicks the plan on an empty part | click at the plan point (-2000 mm, -2000 mm), where the scenarios draw nothing |
-| the wall / the first wall is selected (Given) | the Select tool is active (press `V`) and the click inside the wall |
-| the wall is selected / only the second wall is selected / nothing is selected | the wall item has `data-selected="true"` / only the second one / no wall item has it |
-| the plan shows a handle at each end of the wall | two items `data-element="handle"`, at the start and end points of the wall |
-| the user sets the Thickness to "30 cm" in the Properties panel | `fill('30 cm')` then `press('Enter')` on the `Thickness` textbox |
-| the user types "w" in the Thickness field | `focus()` the `Thickness` textbox, `page.keyboard.press('w')` |
-| the user empties the Thickness field | `fill('')` then `press('Enter')` |
-| the user chooses Delete | click on the `Delete` button of the `dialog` (`Keep` is the other button) |
-| the plan shows the wall 300 mm thick | `data-thickness="300"` on the wall item |
-| the wall ends at P | `data-end-x`, `data-end-y` of the wall item |
-| the Properties panel shows a Thickness of 200 mm (after undo) | the `Thickness` textbox value is `200` |
-| the plan and the Properties panel match their reference screenshot | `expect(mainWindowLocator).toHaveScreenshot('WALL-124.png')` |
+| Spec wording | Feature | Observed in the page |
+|---|---|---|
+| the Properties panel is displayed | S | `getByRole('complementary', { name: 'Properties' })` is visible |
+| it / the Properties panel shows "Nothing selected" | S | it has the text `Nothing selected` |
+| the Properties panel shows "Wall" | S | a `heading` named `Wall` |
+| the Properties panel shows "Wall" with a Length of L, a Thickness of T and a Height of H | E | a `heading` named `Wall`, and the `textbox` named `Length`, `Thickness`, `Height` with the values `L`, `T`, `H` (numbers in the display unit, millimeters: `3500`, `200`, `2500`) |
+| the user clicks the plan inside the wall | S | click on the center of its footprint: the middle of the axis moved by half the thickness to the right of the direction |
+| the user clicks the plan inside the first / second wall | S | the same, for that wall |
+| the user clicks the plan on an empty part | S | click at the plan point (-2000 mm, -2000 mm), where the scenarios draw nothing |
+| the wall / the first wall is selected (Given) | S | the Select tool is active (press `V`) and the click inside the wall |
+| the wall is selected / only the second wall is selected / nothing is selected | S | the wall item has `data-selected="true"` / only the second one / no wall item has it |
+| the plan shows a handle at each end of the wall | S | two items `data-element="handle"`, at the start and end points of the wall |
+| the user sets the Thickness to "30 cm" in the Properties panel | E | `fill('30 cm')` then `press('Enter')` on the `Thickness` textbox |
+| the user types "w" in the Thickness field | E | `focus()` the `Thickness` textbox, `page.keyboard.press('w')` |
+| the user empties the Thickness field | E | `fill('')` then `press('Enter')` |
+| the user chooses Delete | E | click on the `Delete` button of the `dialog` (`Keep` is the other button) |
+| the plan shows the wall 300 mm thick | E | `data-thickness="300"` on the wall item |
+| the wall ends at P | E | `data-end-x`, `data-end-y` of the wall item |
+| the Properties panel shows a Thickness of 200 mm (after undo) | E | the `Thickness` textbox value is `200` |
+| the plan and the Properties panel match their reference screenshot | E | `expect(mainWindowLocator).toHaveScreenshot('WALL-124.png')` |
 
 ## Platform
 
