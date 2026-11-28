@@ -300,8 +300,11 @@ The Properties panel is a `complementary` named `Properties`, on the right of th
 | the plan shows a handle at each end of the wall | S | two items `data-element="handle"`, at the start and end points of the wall |
 | the user sets the Thickness to "30 cm" in the Properties panel | E | `fill('30 cm')` then `press('Enter')` on the `Thickness` textbox |
 | the user types "w" in the Thickness field | E | `focus()` the `Thickness` textbox, `page.keyboard.press('w')` |
-| the user empties the Thickness field | E | `fill('')` then `press('Enter')` |
-| the user chooses Delete | E | click on the `Delete` button of the `dialog` (`Keep` is the other button) |
+| the user empties the Thickness field in the Properties panel | E | `fill('')` then `press('Enter')` on the `Thickness` textbox |
+| the Thickness field is marked invalid with a message | E | the `Thickness` textbox has `aria-invalid="true"` and a visible message (its `aria-describedby`) |
+| the user chooses the Delete wall button of the Properties panel | S | click on `getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Delete wall' })`; the button is an icon button with a trash icon and a tooltip, shown only while a wall is selected |
+| the user presses Delete / the user pressed Delete (Given) | S | `page.keyboard.press('Delete')` with the focus on the page (not in a field) |
+| the user presses Delete in the Thickness field of the Properties panel | E | `focus()` the `Thickness` textbox, `page.keyboard.press('Delete')` |
 | the plan shows the wall 300 mm thick | E | `data-thickness="300"` on the wall item |
 | the wall ends at P | E | `data-end-x`, `data-end-y` of the wall item |
 | the Properties panel shows a Thickness of 200 mm (after undo) | E | the `Thickness` textbox value is `200` |

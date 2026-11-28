@@ -18,15 +18,17 @@ Feature: Edit a wall
 
   The three fields are Length fields (length-field.feature): units,
   calculations, refusal of zero or negative values, and the question asked when
-  a field is emptied. Emptying a field and choosing Delete in that question
-  deletes the wall (select-wall.feature adds the deletion itself).
+  a field is emptied. In the Properties panel a field cannot be empty: an empty
+  entry is refused like any entry that is not a length, and the wall is not
+  deleted. A wall is deleted with the trash button or the Delete key
+  (select-wall.feature).
 
   Test contract: docs/api/walls.md gives the core API, the results of each
   command (including refusals) and what the interface exposes for each step.
   Tests use nothing else.
 
   Out of scope: selecting several walls, moving a wall or its ends with the
-  mouse, changing the start point, the Delete key, copy and paste, the default
+  mouse, changing the start point, copy and paste, the default
   thickness and height of the project, the other kinds of element.
 
   Rule: Thickness and height can be changed after the wall is created
@@ -173,15 +175,23 @@ Feature: Edit a wall
       When the user chooses the Undo button of the Top bar
       Then the Properties panel shows a Thickness of 200 mm
 
-    @WALL-122 @e2e @electron
-    Scenario: Emptying a field and choosing Delete removes the wall
+    @WALL-130 @e2e @electron
+    Scenario: A field cannot be emptied
       Given a new project is open in the Main window
       And a wall is drawn from (1000 mm, 1000 mm) to (4500 mm, 1000 mm)
       And the wall is selected
       When the user empties the Thickness field in the Properties panel
-      And the user chooses Delete
-      Then the project has no wall
-      And nothing is selected
+      Then the Thickness field is marked invalid with a message
+      And the plan shows the wall 200 mm thick
+      And the project has 1 wall on "Level 0"
+
+    @WALL-131 @e2e @electron
+    Scenario: The Delete key edits the text of a field instead of deleting the wall
+      Given a new project is open in the Main window
+      And a wall is drawn from (1000 mm, 1000 mm) to (4500 mm, 1000 mm)
+      And the wall is selected
+      When the user presses Delete in the Thickness field of the Properties panel
+      Then the project has 1 wall on "Level 0"
 
     @WALL-124 @visual
     Scenario: A selected wall

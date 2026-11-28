@@ -16,10 +16,11 @@ Feature: Select a wall
   undone. It is cleared when the selected wall is deleted, when the Wall tool
   is chosen, and when the change that created the wall is undone.
 
-  Deleting a wall removes it from the project and can be undone. This feature
-  adds the command, which no control of the interface triggers yet: the
-  Properties panel gets its Delete flow with edit-wall.feature, which also
-  covers the selection cleared by a deletion.
+  Deleting a wall removes it from the project and can be undone. A selected wall
+  is deleted with the trash button of the Properties panel, named "Delete wall",
+  or with the Delete key of the keyboard. Neither asks for confirmation: the
+  deletion is one undo step. The Delete key is ignored while the focus is in a
+  text field (it edits the text then) and when no wall is selected.
 
   Test contract: docs/api/walls.md gives the core API, the results of each
   command (including refusals) and what the interface exposes for each step.
@@ -27,7 +28,7 @@ Feature: Select a wall
 
   Out of scope: the fields of the Properties panel and every edit of a wall
   (edit-wall.feature), selecting several walls, moving a wall or its ends with
-  the mouse, the Delete key, copy and paste, the other kinds of element.
+  the mouse, copy and paste, the other kinds of element.
 
   Rule: A wall can be deleted
 
@@ -46,6 +47,45 @@ Feature: Select a wall
       When a wall that does not exist is deleted
       Then the deletion is refused because the wall does not exist
       And there is nothing to undo
+
+  Rule: A selected wall is deleted from the Properties panel or with the Delete key
+
+    @WALL-126 @e2e @electron
+    Scenario: The trash button deletes the selected wall
+      Given a new project is open in the Main window
+      And a wall is drawn from (1000 mm, 1000 mm) to (4500 mm, 1000 mm)
+      And the wall is selected
+      When the user chooses the Delete wall button of the Properties panel
+      Then the project has no wall
+      And nothing is selected
+      And the Properties panel shows "Nothing selected"
+
+    @WALL-127 @e2e @electron
+    Scenario: The Delete key deletes the selected wall
+      Given a new project is open in the Main window
+      And a wall is drawn from (1000 mm, 1000 mm) to (4500 mm, 1000 mm)
+      And the wall is selected
+      When the user presses Delete
+      Then the project has no wall
+      And nothing is selected
+
+    @WALL-128 @e2e @electron
+    Scenario: The Delete key does nothing when no wall is selected
+      Given a new project is open in the Main window
+      And a wall is drawn from (1000 mm, 1000 mm) to (4500 mm, 1000 mm)
+      And the Select tool is active
+      When the user presses Delete
+      Then the project has 1 wall on "Level 0"
+
+    @WALL-129 @e2e @electron
+    Scenario: Undo brings a deleted wall back
+      Given a new project is open in the Main window
+      And a wall is drawn from (1000 mm, 1000 mm) to (4500 mm, 1000 mm)
+      And the wall is selected
+      And the user pressed Delete
+      When the user chooses the Undo button of the Top bar
+      Then the project has 1 wall on "Level 0"
+      And nothing is selected
 
   Rule: A wall is selected with the Select tool
 

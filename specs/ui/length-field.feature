@@ -13,8 +13,11 @@ Feature: Length fields
   - An entry that is not a length is kept in the field, marked invalid with a message,
     and nothing changes in the project.
   - A length is never zero or negative: such an entry is refused the same way.
-  - Committing an empty field asks whether to delete the element. Delete removes it
-    (and can be undone); Keep leaves it unchanged and the field shows its last dimension.
+  - Committing an empty field is refused like any entry that is not a length, unless
+    the field is given a way to delete its element: it then asks whether to delete it.
+    Delete removes it (and can be undone); Keep leaves it unchanged and the field
+    shows its last dimension. No feature gives that to a field for now (the wall
+    fields refuse an empty entry; walls are deleted with their own controls).
 
   @UI-001 @unit
   Scenario Outline: Typing a length with a unit or a calculation
@@ -60,7 +63,7 @@ Feature: Length fields
 
   @UI-005 @unit
   Scenario: Emptying the field asks whether to delete the element
-    Given a wall whose length field shows 3500 mm
+    Given a wall whose length field offers to delete the wall, and shows 3500 mm
     When the user empties the field and presses Enter
     Then Cabane asks whether to delete the wall
     And the field shows 3500 mm
@@ -77,6 +80,12 @@ Feature: Length fields
     When the user chooses Keep
     Then the wall still exists
     And its length field shows 3500 mm
+
+  @UI-008 @unit
+  Scenario: An empty field is refused when it does not offer to delete
+    Given a length field showing 3500 mm
+    When the user empties the field and presses Enter
+    Then the field is marked invalid with a message
 
   @UI-004 @unit
   Scenario: The length is shown in the display unit
