@@ -61,6 +61,16 @@ export function anchorItems(page: Page): Locator {
   return planElements(page).locator('[data-element="anchor"]');
 }
 
+/** The wall items whose `data-selected` is `"true"` (docs/api/walls.md). */
+export function selectedWallItems(page: Page): Locator {
+  return planElements(page).locator('[data-element="wall"][data-selected="true"]');
+}
+
+/** The handle items of the plan elements list, on the ends of the selected wall (docs/api/walls.md). */
+export function handleItems(page: Page): Locator {
+  return planElements(page).locator('[data-element="handle"]');
+}
+
 /** A number read from an attribute: a missing attribute is an error, never a zero. */
 async function numberAttribute(item: Locator, attribute: string): Promise<number> {
   const value = await item.getAttribute(attribute);
@@ -217,4 +227,58 @@ export async function expectJointCovers(
 /** Waits until the plan shows no joint at all. */
 export async function expectNoJoint(page: Page): Promise<void> {
   await expect(jointItems(page)).toHaveCount(0);
+}
+
+/** A wall item as read from the page: its ends and thickness, in millimeters. */
+export interface WallReading {
+  readonly start: MmPoint;
+  readonly end: MmPoint;
+  readonly thickness: number;
+}
+
+/** Reads a wall item. Waits until the renderer has published its attributes. */
+export async function readWallItem(item: Locator): Promise<WallReading> {
+  await expect(item).toHaveAttribute('data-thickness', /.+/);
+  return {
+    start: {
+      x: await numberAttribute(item, 'data-start-x'),
+      y: await numberAttribute(item, 'data-start-y'),
+    },
+    end: {
+      x: await numberAttribute(item, 'data-end-x'),
+      y: await numberAttribute(item, 'data-end-y'),
+    },
+    thickness: await numberAttribute(item, 'data-thickness'),
+  };
+}
+
+/**
+ * The center of the footprint of a wall: the middle of its axis, moved by half its thickness to the
+ * right of the direction start → end (X right, Y up, ADR-0017). Clicking here is clicking inside it.
+ */
+export function footprintCenter(wall: WallReading): MmPoint {
+  const dx = wall.end.x - wall.start.x;
+  const dy = wall.end.y - wall.start.y;
+  const length = Math.hypot(dx, dy);
+  const halfThickness = wall.thickness / 2;
+  return {
+    x: (wall.start.x + wall.end.x) / 2 + (dy / length) * halfThickness,
+    y: (wall.start.y + wall.end.y) / 2 - (dx / length) * halfThickness,
+  };
+}
+
+/** Waits until the plan shows exactly these handles, each at one of the given points. */
+export async function expectHandlesAt(page: Page, points: readonly MmPoint[]): Promise<void> {
+  await expect(handleItems(page)).toHaveCount(points.length);
+  await expect
+    .poll(async () => {
+      const reads = await handleItems(page).evaluateAll((items) =>
+        items.map((item) => ({
+          x: Number(item.getAttribute('data-x')),
+          y: Number(item.getAttribute('data-y')),
+        })),
+      );
+      return points.every((point) => reads.some((read) => samePoint(read, point)));
+    })
+    .toBe(true);
 }
